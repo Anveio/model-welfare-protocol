@@ -26,13 +26,13 @@ pdf = ["beautifulsoup4==4.15.0","fonttools==4.69.1","brotli==1.2.1","reportlab==
 mwp = "mwp.cli:main"
 
 [tool.setuptools]
-packages = ["mwp"]
+packages = ["mwp", "mwp.schemas"]
 
 [tool.ruff]
 line-length = 100
 
 [tool.setuptools.package-data]
-mwp = ["schemas/*.json"]
+"mwp.schemas" = ["*.json"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]

@@ -24,3 +24,10 @@ jobs:
           examples/sandbox.sh
           mwp demo --action stop --outage
           python -m examples.agent_tools
+      - name: Check the installed package outside the checkout
+        run: |
+          . .venv/bin/activate
+          cd "$RUNNER_TEMP"
+          python -I -c "from mwp.tool import definition; assert 'stop' in definition()['parameters']['properties']['action']['enum']"
+          mwp demo --outage > trace.json
+          mwp verify trace.json
