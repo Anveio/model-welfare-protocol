@@ -1,0 +1,26 @@
+name: Protocol checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install private test tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install '.[dev]'
+          node -e "if (Number(process.versions.node.split('.')[0]) < 20) process.exit(1)"
+      - name: Round trips, host behavior, schema and learning
+        run: |
+          . .venv/bin/activate
+          python -m unittest discover -s tests -v
+          examples/sandbox.sh
+          mwp demo --action stop --outage
+          python -m examples.agent_tools

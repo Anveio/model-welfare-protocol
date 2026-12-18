@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env*
+.venv/
+.ruff_cache/
+.DS_Store
+build/
+dist/
+*.db*
+*.sqlite*
+*.sock
+
+.mwp-lab/
