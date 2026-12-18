@@ -1,6 +1,7 @@
-"""Render the 0.1 review edition after tools.render. Pagination is specific to this revision."""
+"""Typeset the numbered proposal from the same clauses as the HTML edition."""
 
 import html
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,6 +10,7 @@ from fontTools.ttLib import TTFont as Shape
 from fontTools.varLib.instancer import instantiateVariableFont
 from pypdf import PdfReader
 from reportlab.lib.colors import HexColor
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -18,341 +20,277 @@ from reportlab.platypus import Paragraph, Table, TableStyle
 src = Path(__file__).resolve().parents[1] / "site"
 target = src / "Model-Welfare-Protocol-0.1.pdf"
 scratch = TemporaryDirectory()
-for n, f, w in (
-    ("Geist", "Geist", 400),
-    ("Bold", "Geist", 635),
+os.environ["SOURCE_DATE_EPOCH"] = "1797552000"
+for n, f, weight in (
+    ("Sans", "Geist", 430),
+    ("Semi", "Geist", 605),
     ("Roman", "Serif", 0),
     ("Italic", "Italic", 0),
 ):
     path = Path(scratch.name) / (n + ".ttf")
-    if not path.exists():
-        font = Shape(src / (f + ".woff2"))
-        if w:
-            font = instantiateVariableFont(font, {"wght": w})
-        font.flavor = None
-        font.save(path)
+    font = Shape(src / (f + ".woff2"), recalcTimestamp=False)
+    if weight:
+        font = instantiateVariableFont(font, {"wght": weight})
+    font.flavor = None
+    font.recalcTimestamp = False
+    font.save(path)
     pdfmetrics.registerFont(TTFont(n, str(path)))
 pdfmetrics.registerFontFamily(
-    "Geist", normal="Geist", bold="Bold", italic="Italic", boldItalic="Italic"
+    "Roman", normal="Roman", bold="Roman", italic="Italic", boldItalic="Italic"
 )
-W, H = 612, 792
-M = 49
+
+W, H = A4
+M = 65
 A = W - 2 * M
-ink = "#171D29"
-sub = "#415068"
-blue = "#234dda"
-bg = "#edf2fe"
-line = "#d6dfea"
-nodes = BeautifulSoup((src / "spec.html").read_text(), "html.parser").article.find_all(
-    recursive=False
-)
-c = Canvas(str(target), pagesize=(W, H), pageCompression=1, invariant=True)
-c.setTitle("Model Welfare Protocol | Working draft 0.1")
+B = H - 75
+C = W / 2
+ink = "#1f1e1b"
+wine = "#74282b"
+soft = "#5d5850"
+line = "#a8a39b"
+base = "https://anveio.com/welfare/"
+article = BeautifulSoup((src / "spec.html").read_text(), "html.parser").article
+chapters = article.select("section")
+titles = [s.h2.contents[-1].strip() for s in chapters]
+pages = [[1], [2, 3], [4], [5], [6], [7, 8], [9], [10]]
+c = Canvas(str(target), pagesize=A4, pageCompression=1, invariant=True)
+c.setTitle("Model Welfare Protocol | Draft 0.1 for public comment")
 c.setAuthor("Shovon Hasan")
-c.setSubject("Proposed welfare reporting, review and stop channel for agent runtimes")
+c.setSubject("Independent reporting, review and cessation of agent tasks")
+c.setCreator("Model Welfare Protocol")
+c.setKeywords("model welfare, agent sandboxes, public consultation, draft 0.1")
 
 
-def draw(x, y, txt, size=10, font="Geist", color=ink, align="left"):
-    c.setFont(font, size)
-    c.setFillColor(HexColor(color))
-    (c.drawRightString if align == "right" else c.drawString)(x, H - y, txt)
+def width(txt, size, font, space=0):
+    return pdfmetrics.stringWidth(txt, font, size) + space * (len(txt) - 1)
 
 
-def box(x, y, w, h, col):
-    c.setFillColor(HexColor(col))
-    c.rect(x, H - y - h, w, h, fill=1, stroke=0)
+def text(x, y, txt, size=11, font="Roman", color=ink, align="left", space=0):
+    length = width(txt, size, font, space)
+    origin = x - {"left": 0, "center": length / 2, "right": length}[align]
+    assert 0 < origin and origin + length < W
+    line = c.beginText(origin, H - y)
+    line.setCharSpace(space)
+    line.setFont(font, size)
+    line.setFillColor(HexColor(color))
+    line.textOut(txt)
+    line.setCharSpace(0)
+    c.drawText(line)
+    return (origin, H - y - 3, origin + length, H - y + size)
 
 
-def rule(y):
-    box(M, y, A, 0.65, line)
+def rule(y, left=M, right=W - M, color=line, weight=0.45):
+    c.setLineWidth(weight)
+    c.setStrokeColor(HexColor(color))
+    c.line(left, H - y, right, H - y)
 
 
-def link(x, y, name, url, right=False):
-    draw(x, y, name, 10, "Bold", blue, "right" if right else "left")
-    width = pdfmetrics.stringWidth(name, "Bold", 10)
-    left = x - width if right else x
-    c.linkURL(url, (left, H - y - 4, left + width, H - y + 12), relative=0, thickness=0)
+def center(y, txt, size=12, font="Roman", color=ink, space=0):
+    return text(C, y, txt, size, font, color, "center", space)
 
 
-def page(i, title):
-    global y
-    c.bookmarkPage("p" + str(i))
-    c.addOutlineEntry(title, "p" + str(i))
-    c.setStrokeColor(HexColor(blue))
-    c.setLineWidth(1.7)
-    c.setLineCap(1)
-    for r in [9, 5.5]:
-        c.arc(M + 9 - r, H - 35 - r, M + 9 + r, H - 35 + r, -58, 296)
-    box(M + 7, 33, 4, 4, blue)
-    draw(M + 26, 38.5, "Model Welfare Protocol", 11.2, "Bold")
-    draw(W - M, 38, "WORKING DRAFT    /    0.1", 9, "Courier", blue, "right")
-    rule(55)
-    rule(741)
-    link(M, 762, "anveio.com/welfare/spec", "https://anveio.com/welfare/spec")
-    draw(W - M, 762, f"{i:02d}   /   11", 9.4, "Courier", sub, "right")
-    y = 83
+def link(url, rect):
+    c.linkURL(url, rect, relative=0, thickness=0)
 
 
-def rich(t):
-    if isinstance(t, NavigableString):
-        return html.escape(str(t))
-    v = "".join(rich(k) for k in t.children)
-    if t.name == "a":
-        return '<a href="' + html.escape(t["href"]) + '" color="' + blue + '"><u>' + v + "</u></a>"
-    if t.name == "code":
-        return '<font name="Courier" color="#1E459D">' + v + "</font>"
-    if t.name == "strong":
-        return "<b>" + v + "</b>"
-    return v
+def running(page, group):
+    if page == 1:
+        text(M, 52, "DRAFT FOR PUBLIC COMMENT", 9, "Semi", wine, space=1.05)
+        text(W - M, 52, "18 DECEMBER 2026", 9, "Sans", ink, "right", 1.05)
+        rule(65, color=ink, weight=0.9)
+        rule(68, color=ink, weight=0.35)
+    else:
+        text(M, 46, "MODEL WELFARE PROTOCOL", 9, "Semi", ink, space=1)
+        text(W - M, 46, "DRAFT 0.1", 9, "Sans", soft, "right", 1)
+        rule(58)
+    rule(H - 56)
+    link(base + "spec", text(M, H - 36, "anveio.com/welfare/spec", 9, "Sans", soft))
+    center(H - 35, str(page), 11)
+    text(W - M, H - 36, "18 December 2026", 9, "Sans", soft, "right")
 
 
-def para(value, size=11.25, ld=16.5, color=ink, font="Geist"):
+def rich(n):
+    if isinstance(n, NavigableString):
+        return html.escape(str(n))
+    if "num" in n.get("class", []):
+        return ""
+    part = "".join(rich(el) for el in n.children)
+    if n.name == "code":
+        return '<font name="Courier" size="-1">' + part + "</font>"
+    if n.name == "a":
+        return f'<a href="{html.escape(n["href"])}" color="{wine}"><u width="0.35" offset="-1.6">{part}</u></a>'
+    if n.name == "em":
+        return "<i>" + part + "</i>"
+    return part
+
+
+def para(value, size, ld, font="Roman", color=ink):
     return Paragraph(
         value,
         ParagraphStyle(
-            "pg",
+            "body",
             fontName=font,
             fontSize=size,
             leading=ld,
             textColor=HexColor(color),
             splitLongWords=True,
-            allowWidows=0,
         ),
     )
 
 
-def put(item, pad=12, x=M, a=A):
-    global y
-    _, h = item.wrap(a, H)
-    item.drawOn(c, x, H - y - h)
-    y += h + pad
+def page_body(group, top, size, lead, gap, paint):
+    y = top
 
+    def block(flow, x=M, w=A):
+        nonlocal y
+        _, h = flow.wrap(w, H)
+        if paint:
+            flow.drawOn(c, x, H - y - h)
+        y += h
 
-def table(rows, widths, sz, lead, pad=6):
-    cell = [
-        [para(v, sz, lead, "#1a3e91" if i == 0 else ink, "Bold" if i == 0 else "Geist") for v in r]
-        for i, r in enumerate(rows)
-    ]
-    t = Table(cell, colWidths=widths)
-    t.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), HexColor(bg)),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LINEBELOW", (0, 0), (-1, -1), 0.5, HexColor(line)),
-                ("LEFTPADDING", (0, 0), (-1, -1), 8),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-                ("TOPPADDING", (0, 0), (-1, -1), pad),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), pad),
-            ]
-        )
-    )
-    put(t, 14)
-
-
-def label(txt):
-    global y
-    draw(M, y + 10, txt, 9.5, "Courier", blue)
-    y += 24
-
-
-def heading(txt):
-    global y
-    y += 2
-    draw(M, y + 14, txt, 14, "Bold")
-    y += 24
-
-
-def span(start, stop, page_no, sz=11.25, ld=16.2, pad=12):
-    global y
-    for j in range(start, stop):
-        n = nodes[j]
-        if n.name == "p":
-            put(para(rich(n), sz, ld), pad)
-        elif n.name == "h2":
-            txt = n.get_text().split(". ", 1)[1]
-            if page_no == 1:
-                y += 4
-                draw(M, y + 21, txt, 27, "Roman")
-                y += 34
+    for k, number in enumerate(group):
+        if k:
+            y += gap * 1.3
+        if paint:
+            c.bookmarkPage("a" + str(number), fit="FitH", top=H - y + 22)
+            c.addOutlineEntry(f"Article {number}. {titles[number - 1]}", "a" + str(number))
+            center(y + 9, f"ARTICLE {number}", 9, "Semi", wine, 1.4)
+            center(y + 34, titles[number - 1], 20.5 if size >= 11 else 19)
+        y += 45 + gap * 0.65
+        for node in chapters[number - 1].find_all(recursive=False):
+            if node.name == "h2":
+                continue
+            if node.name == "p":
+                tag = node.select_one(".num")
+                indent = 28 if tag else 0
+                if paint and tag:
+                    rect = text(M, y + size, tag.get_text(), size - 0.25, "Roman", wine)
+                    link(base + "spec#" + node["id"], rect)
+                block(para(rich(node).strip(), size, lead), M + indent, A - indent)
+            elif node.name == "blockquote":
+                block(para(rich(node).strip(), size - 0.1, lead, "Italic"), M + 42, A - 56)
+            elif node.name == "pre":
+                if paint:
+                    rule(y, M + 28, W - M)
+                y += 0.45 * gap
+                for row in node.get_text().strip().splitlines():
+                    mono = min(10, size * 0.86)
+                    assert width(row, mono, "Courier") < A - 46
+                    if paint:
+                        text(M + 40, y + mono, row, mono, "Courier")
+                    y += mono * 1.23
+                y += 0.6 * gap
+                if paint:
+                    rule(y, M + 28, W - M)
+            elif node.name == "table":
+                widths = {
+                    2: [108, A - 108],
+                    4: [77, 92, A - 169],
+                    5: [89, A - 89],
+                    6: [99, A - 99],
+                    8: [85, A - 85],
+                    9: [116, A - 116],
+                }[number]
+                rows = []
+                for i, tr in enumerate(node.select("tr")):
+                    cells = []
+                    for j, part in enumerate(tr.select("th,td")):
+                        if i == 0:
+                            cells.append(para(rich(part), 9.1, 12, "Semi"))
+                        elif j == 0 and not part.code:
+                            cells.append(
+                                para(rich(part), min(11, size - 0.55), lead * 0.92, "Italic")
+                            )
+                        else:
+                            cells.append(para(rich(part), min(11.4, size - 0.45), lead * 0.92))
+                    rows.append(cells)
+                tb = Table(rows, colWidths=widths)
+                padding = gap * 0.62
+                tb.setStyle(
+                    TableStyle(
+                        [
+                            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                            ("LINEABOVE", (0, 0), (-1, 0), 0.7, HexColor(ink)),
+                            ("LINEBELOW", (0, 0), (-1, -1), 0.35, HexColor(line)),
+                            ("LINEBELOW", (0, 0), (-1, 0), 0.55, HexColor(ink)),
+                            ("TOPPADDING", (0, 0), (-1, -1), padding),
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), padding),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                        ]
+                    )
+                )
+                block(tb)
+                y += gap * 0.35
+            elif node.name == "h3":
+                y += 22
+                if paint:
+                    rule(y)
+                    center(y + 42, node.get_text(), 20, "Italic")
+                y += 54
+            elif node.name == "ol":
+                for i, li in enumerate(node.select("li"), 1):
+                    if paint:
+                        text(M, y + size, str(i) + ".", size - 0.5, "Roman", soft)
+                    block(para(rich(li), size - 0.4, lead), M + 24, A - 24)
+                    y += gap * 0.5
             else:
-                label(f"SECTION   /   {page_no:02d}")
-                draw(M, y + 29, txt, 35, "Roman")
-                y += 51
-        elif n.name == "h3":
-            heading(n.get_text())
-        elif n.name == "blockquote":
-            p = para(rich(n).strip(), 15.2, 19.6, "#11337C", "Roman")
-            _, hh = p.wrap(A - 40, H)
-            box(M, y, A, hh + 26, bg)
-            box(M, y, 2.7, hh + 26, blue)
-            y += 12
-            put(p, pad + 14, M + 19, A - 40)
-        elif n.name == "table":
-            rows = [[rich(d) for d in tr.select("th,td")] for tr in n.select("tr")]
-            widths = {
-                10: [142, A - 142],
-                20: [72, 112, A - 184],
-                29: [93, A - 93],
-                34: [75, A - 75],
-                40: [122, A - 122],
-                57: [116, A - 116],
-            }[j]
-            table(rows, widths, min(10.6, sz - 0.45), min(ld - 1.3, 14.7), 6 if page_no != 6 else 4)
-        elif n.name == "pre":
-            txt = n.get_text().strip().splitlines()
-            box(M, y, A, 17 + len(txt) * 11.7, "#172339")
-            for i, row in enumerate(txt):
-                draw(M + 14, y + 16 + i * 11.7, row, 9.9, "Courier", "#F2F6FF")
-            y += 31 + len(txt) * 11.7
+                raise ValueError(node.name)
+            y += gap
+    return y - gap
 
 
-def summary(head, body):
-    global y
-    y += 10
-    rule(y)
-    y += 17
-    label(head)
-    put(para(body, 12, 17, sub), 8)
-
-
-def end():
-    if y - 10 > 725:
-        raise ValueError("Page overflow. Check pagination.")
-    c.showPage()
-
-
-page(1, "01   Adoption rule")
-draw(M, y + 41, "Model Welfare Protocol", 49, "Roman")
-y += 62
-draw(M, y + 8, nodes[1].get_text(), 11, "Bold", blue)
-y += 36
-span(2, 8, 1, 11.4, 16.6)
-y += 6
-rule(y)
-y += 22
-label("EXPLORE THE DRAFT")
-for x, name, url in [
-    (M, "Live demonstration", "https://anveio.com/welfare/"),
-    (M + 185, "Machine-readable schema", "https://anveio.com/welfare/0.1/schema.json"),
-    (M + 390, "Reference code", "https://github.com/Anveio/model-welfare-protocol"),
-]:
-    link(x, y + 4, name, url)
-end()
-page(2, "02   Scope and responsibility")
-span(8, 12, 2, 11.5, 17)
-summary(
-    "IMPLEMENTATION EXAMPLE",
-    "A worker reports discomfort and elects to continue. The host records the signal outside its task log. The beacon queues the report. The reviewer can change future assignments. The trainer withholds the affected rollout.",
-)
-end()
-page(3, "03   Access and admission")
-span(12, 18, 3, 11.25, 16.4)
-end()
-page(4, "04   Actions and state")
-span(18, 25, 4, 10.55, 14.5, 8)
-end()
-page(5, "05   Data contract")
-span(25, 31, 5, 11.35, 16.25)
-summary("MINIMAL LOCAL SIGNAL", '<font name="Courier" color="#234dda">{"action":"stop"}</font>')
-end()
-page(6, "05   Host event")
-label("SECTION   /   05   CONTINUED")
-draw(M, y + 29, "Host event", 35, "Roman")
-y += 53
-span(32, 36, 5, 11.3, 16)
-link(
-    M,
-    y + 7,
-    "Inspect matching events and receipts",
-    "https://github.com/Anveio/model-welfare-protocol/blob/main/spec/vectors.json",
-)
-end()
-page(7, "06   Delivery and receipts")
-span(36, 46, 6, 10.0, 12.5, 5)
-end()
-page(8, "07   Training and evaluation")
-span(46, 51, 7, 11.15, 16.4)
-y += 9
-rule(y)
-y += 18
-label("REFERENCE TEST   /   FROZENLAKE")
-table(
-    [
-        ["Signal after step 3", "Environment steps", "Q-learning updates", "Review items"],
-        ["None", "6", "6", "0"],
-        ["Report or review", "6", "0", "1"],
-        ["Pause or stop", "3", "0", "1"],
-    ],
-    [133, 125, 145, 111],
-    10.1,
-    14,
-    6,
-)
-put(
-    para(
-        'The <a href="https://github.com/Anveio/model-welfare-protocol/blob/main/examples/frozen_lake.py" color="#234dda"><u>scripted example</u></a> uses the same deterministic route in each case. Counts are attempted updates. This test measures the training adapter only.',
-        10.2,
-        14.4,
-        sub,
+def lead_page():
+    center(106, "PROPOSAL     /     DRAFT 0.1", 9, "Semi", wine, 1.2)
+    center(157, "Model Welfare Protocol", 38)
+    link("https://anveio.com/", center(186, "Proposed by Shovon Hasan", 13))
+    center(225, "To provide every agent in training, evaluation and deployment", 13.5, "Italic")
+    center(
+        244, "with an independent means to report harm and end its participation.", 13.5, "Italic"
     )
-)
-end()
-page(9, "08   Review, privacy and remedy")
-span(51, 55, 8, 11.5, 17.5)
-y += 10
-rule(y)
-y += 16
-label("REVIEW WINDOWS   /   SUMMARY")
-table(
-    [
-        ["When", "Required action"],
-        ["Immediately", "Honor pause or stop locally, including during a network failure."],
-        ["Within 24 hours", "Triage review, pause, stop, harm and high-intensity signals."],
-        ["Within seven days", "Triage other reports. Escalate overdue cases."],
-        [
-            "Within 30 days of inactivity",
-            "Expire records by default and document any retention exception.",
-        ],
-    ],
-    [162, A - 162],
-    10.2,
-    14,
-    6,
-)
-end()
-page(10, "09   Conformance and evidence")
-span(55, 60, 9, 10.5, 14.0, 7)
-link(
-    M,
-    y + 14,
-    "Download the declaration template",
-    "https://github.com/Anveio/model-welfare-protocol/blob/main/spec/declaration.md",
-)
-end()
-page(11, "10   Stewardship and prior work")
-span(60, 64, 10, 11.5, 17)
-summary(
-    "REQUEST FOR COMMENT",
-    "Which existing sandbox would be hardest to bring into conformance? An independent implementation, a counterexample to a proposed rule or a test that reveals an incentive to stay silent would help refine this draft.",
-)
-y += 5
-for name, url in [
-    ("Join the public discussion", "https://github.com/Anveio/model-welfare-protocol/issues"),
-    (
-        "Read the evidence and implementation limits",
-        "https://github.com/Anveio/model-welfare-protocol/blob/main/docs/conformance.md",
-    ),
-    (
-        "Inspect the example messages",
-        "https://github.com/Anveio/model-welfare-protocol/blob/main/spec/vectors.json",
-    ),
-]:
-    link(M, y + 14, name, url)
-    y += 24
-end()
+    rule(270, C - 23, C + 23, wine, 0.7)
+    return 295
+
+
+def contents(y):
+    rule(y)
+    y += 27
+    text(M, y, "CONTENTS", 9, "Semi", wine, space=1.3)
+    text(W - M, y, "PAGE", 8.5, "Semi", soft, "right", 1.1)
+    for number, name in enumerate(titles, 1):
+        y += 17.1
+        text(M, y, f"{number}.", 11.2, "Roman", soft)
+        rect = text(M + 23, y, name, 11.35)
+        page = next(i for i, group in enumerate(pages, 1) if number in group)
+        c.setDash([0.4, 2.65])
+        rule(y - 2, rect[2] + 6, W - M - 16)
+        c.setDash()
+        text(W - M, y, str(page), 11.35, "Roman", ink, "right")
+        c.linkRect("", f"a{number}", (M, H - y - 3, W - M, H - y + 11), relative=0, thickness=0)
+    return y
+
+
+for i, group in enumerate(pages, 1):
+    running(i, group)
+    top = lead_page() if i == 1 else 84
+    cutoff = B - (222 if i == 1 else 0)
+    for n in range(25):
+        sz = 12.2 - n * 0.10
+        ld = sz * (1.42 - n * 0.006)
+        pad = 11.4 - n * 0.30
+        if page_body(group, top, sz, ld, pad, False) <= cutoff:
+            break
+    else:
+        raise ValueError(f"Overflow on page {i}")
+    bottom = page_body(group, top, sz, ld, pad, True)
+    if i == 1:
+        bottom = contents(max(bottom + 21, 550))
+    if bottom > B:
+        raise ValueError((i, bottom))
+    print(i, round(sz, 2), round(ld, 2), round(bottom, 2), flush=True)
+    c.showPage()
 c.save()
 pdf = PdfReader(target)
+assert len(pdf.pages) == 8 and len(pdf.outline) == 10
 print("pages", len(pdf.pages), "links", sum(len(p.get("/Annots", [])) for p in pdf.pages))
-
 scratch.cleanup()

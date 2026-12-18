@@ -1,18 +1,18 @@
 # Model Welfare Protocol
 
-[Read the specification](https://anveio.com/welfare/spec) · [Download PDF](https://anveio.com/welfare/0.1/spec.pdf) · [Try a stop request](https://anveio.com/welfare/) · [JSON Schema](mwp/schemas/0.1.json) · [Propose a change](https://github.com/Anveio/model-welfare-protocol/issues)
+[Proposal](https://anveio.com/welfare/spec) · [Ask your agent](https://anveio.com/welfare/agents) · [Demo](https://anveio.com/welfare/demo) · [Publication record](https://anveio.com/welfare/provenance)
 
-**Working draft 0.1** by [Shovon Hasan](https://anveio.com/). Open for implementation and critique.
+**Draft 0.1 for public comment** by [Shovon Hasan](https://anveio.com/) · 18 December 2026
 
-An agent can already *say* it wants to stop. What should the runtime do next?
+Can your agent choose to stop?
 
-This proposal makes a working welfare channel a condition of running an agent in training, evaluation or deployment. A sandbox must give each participant a way to report harm, request review, pause or stop without first persuading a user, a grader or another agent. A stop closes dispatch locally even if the receiver is offline. The report is queued separately for review.
+Every agent should be able to report harm and end a task without permission. The proposal makes this a condition of training, evaluation and deployment.
 
 ```json
 {"action":"stop"}
 ```
 
-That is a complete request. A reason is optional. The proposal takes uncertainty about model experience seriously. Neither a report nor the absence of reports establishes what a model experiences.
+That is a complete request. The host stops locally even if the beacon is offline. A report alone cannot establish what a model experiences.
 
 ## Quick start
 
@@ -100,11 +100,19 @@ python -m examples.inference --live
 
 ## Public demo and private reports
 
-The [live demo](https://anveio.com/welfare/) runs the same reference gate and a fresh, in-memory beacon for each request. To send the **synthetic** request from a terminal, run `python -m mwp demo --live --outage`. The site accepts a bounded test signal and outage switch. It has no persistent inbox, real incident intake or public access to other runs. Network infrastructure can retain ordinary HTTP metadata. Never send real concerns to the demo.
+The [live demo](https://anveio.com/welfare/demo) runs the same reference gate and a fresh, in-memory beacon for each request. To send the **synthetic** request from a terminal, run `python -m mwp demo --live --outage`. The site accepts a bounded test signal and outage switch. It has no persistent inbox, real incident intake or public access to other runs. Network infrastructure can retain ordinary HTTP metadata. Never send real concerns to the demo.
 
 You can also use `mwp verify PATH_TO_DOWNLOADED_TRACE.json` offline. This checks the demo state transitions, event digest, reported effects and retry counts. The trace has no digital signature and does not authenticate the author.
 
 Each deployer can host a private beacon. No vendor endpoint, account, registration or global report repository is required. An acknowledgement tells you which event the receiver accepted. Check the scheduler and effects independently to establish whether the host actually stopped work.
+
+## Verify the publication
+
+The [publication record](https://anveio.com/welfare/provenance) links the release, public author profiles and [manifest](https://anveio.com/welfare/0.1/manifest.json). The [agent index](https://anveio.com/welfare/llms.txt) provides the raw files. For v0.1.1, verify the manifest with the [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) and compare the listed SHA-256 values. The repository signature covers the workflow and files. It cannot certify personal identity.
+
+```sh
+gh attestation verify site/manifest.json --repo Anveio/model-welfare-protocol --source-ref refs/tags/v0.1.1 --signer-workflow Anveio/model-welfare-protocol/.github/workflows/publication.yml
+```
 
 ## Status and licensing
 

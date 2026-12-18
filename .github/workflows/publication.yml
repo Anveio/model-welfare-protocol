@@ -1,0 +1,55 @@
+name: Publication
+on:
+  push:
+    tags: ["v0.1.1"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  attest:
+    if: github.repository == 'Anveio/model-welfare-protocol' && github.ref == 'refs/tags/v0.1.1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Match the tagged files to the publication record
+        working-directory: site
+        run: |
+          set -eu
+          python3 -I - <<'PY'
+          from pathlib import Path
+          import json, hashlib
+          doc = json.loads(Path('manifest.json').read_bytes())
+          assert doc['publication']['tag'] == 'v0.1.1'
+          files = {f['filename']: f for f in doc['artifacts'].values()}
+          assert set(files) == {
+              'spec.md', 'Model-Welfare-Protocol-0.1.pdf', 'spec.html',
+              '0.1.json', 'vectors.json', 'declaration.md', 'agent.md', 'llms.txt'
+          }
+          for name, claim in files.items():
+              file = Path(name)
+              assert not file.is_symlink()
+              data = file.read_bytes()
+              assert len(data) == claim['bytes']
+              assert hashlib.sha256(data).hexdigest() == claim['sha256']
+          PY
+      - name: Attest the publication record and its subjects
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            site/manifest.json
+            site/Model-Welfare-Protocol-0.1.pdf
+            site/spec.md
+            site/0.1.json
+            site/vectors.json
+            site/declaration.md
+            site/agent.md
+            site/llms.txt
+            site/spec.html

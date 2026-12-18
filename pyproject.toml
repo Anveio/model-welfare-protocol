@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "model-welfare-protocol"
-version = "0.1.0"
+version = "0.1.1"
 description = "A reporting and stop channel for agent sandboxes, with a reference host and beacon"
 readme = "README.md"
 license = "Apache-2.0"

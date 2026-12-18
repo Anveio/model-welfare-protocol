@@ -16,7 +16,7 @@ Copy this public template for a specific deployment and period. Leave unsupporte
 
 ## Evidence
 
-For each of [C1 through C7](0.1.md#9-conformance-and-evidence), record the test ID, independent observer, sample and denominator, observed result, failures, evidence location, remediation owner and retest date. Use pass, fail, unknown or an explained inapplicable role. A missing measurement is never a pass.
+For each of [C1 through C7](https://anveio.com/welfare/spec#conformance), record the test ID, independent observer, sample and denominator, observed result, failures, evidence location, remediation owner and retest date. Use pass, fail, unknown or an explained inapplicable role. A missing measurement is never a pass.
 
 | Measure | Numerator or statistic | Denominator or window | Source |
 | --- | --- | --- | --- |
