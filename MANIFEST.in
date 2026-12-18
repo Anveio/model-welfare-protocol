@@ -4,4 +4,4 @@ recursive-include docs *.md
 recursive-include tools *.py *.mjs
 recursive-include examples *.py *.sh
 recursive-include tests *.py
-recursive-include site *.html *.css *.js *.json *.woff2 *.svg *.png *.txt
+recursive-include site *.html *.css *.js *.json *.woff2 *.svg *.png *.pdf *.txt

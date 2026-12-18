@@ -20,6 +20,8 @@ Specification = "https://anveio.com/welfare/spec"
 server = ["waitress==3.0.2"]
 dev = ["jsonschema==4.26.0","markdown-it-py==4.4.0","gymnasium==1.4.0","waitress==3.0.2"]
 
+pdf = ["beautifulsoup4==4.15.0","fonttools==4.69.1","brotli==1.2.1","reportlab==5.1.3","pypdf==7.4.1"]
+
 [project.scripts]
 mwp = "mwp.cli:main"
 

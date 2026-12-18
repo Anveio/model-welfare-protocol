@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,7 @@ from examples.frozen_lake import train_once
 from mwp import Beacon, Client, Outbox, Remote, Run, Unavailable, application
 from mwp.protocol import check_receipt, encode
 from mwp.site import website
-from mwp.transport import post_json
+from mwp.transport import post_json, tls_context
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -56,6 +57,11 @@ class Integration(unittest.TestCase):
         )
         self.assertEqual(child.returncode, 0, child.stderr)
         self.assertEqual(len(self.receiver.inbox()), 1)
+
+    def test_tls_context(self):
+        ctx = tls_context()
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
 
     def test_private_security(self):
         for url in (
@@ -145,6 +151,32 @@ finally:
         self.assertEqual(allowed.returncode, 0, allowed.stderr)
         self.assertTrue(json.loads(allowed.stderr)["eligible"])
         self.assertTrue((self.path / "after").exists())
+
+    def test_no_edge_transforms(self):
+        app = website(ROOT / "site")
+        for path in ["/welfare/", "/welfare/spec", "/welfare/0.1/spec.pdf"]:
+            responses = []
+            body = app(
+                {"REQUEST_METHOD": "GET", "PATH_INFO": path},
+                lambda code, h: responses.append(dict(h)),
+            )[0]
+            self.assertIn("no-transform", responses[0]["Cache-Control"])
+            self.assertIn("script-src 'self'", responses[0]["Content-Security-Policy"])
+            if path.endswith(".pdf"):
+                self.assertTrue(body.startswith(b"%PDF"))
+        raw = b'{"signal":{"action":"stop"}}'
+        response = []
+        app(
+            {
+                "REQUEST_METHOD": "POST",
+                "PATH_INFO": "/welfare/v1/trials",
+                "CONTENT_TYPE": "application/json",
+                "CONTENT_LENGTH": str(len(raw)),
+                "wsgi.input": io.BytesIO(raw),
+            },
+            lambda code, h: response.append(dict(h)),
+        )
+        self.assertEqual(response[0]["Cache-Control"], "no-store")
 
     def test_live_surface_is_separate(self):
         app = website(ROOT / "site")

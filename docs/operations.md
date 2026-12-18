@@ -32,7 +32,7 @@ mwp run --mode demo --outbox .mwp-lab/out.db -- /bin/sh -ec '
 '
 ```
 
-The expected exit status is 20. Host evidence is printed on stderr. The process group is terminated before storage or the network is consulted for a stop. The local Unix transport uses a single compact JSON object followed by LF on each connection. The trusted bootstrap uses `{"op":"ready"}` once to test access before exec. `{"op":"status"}` probes the channel. Agent signals use the [standard signal shape](../spec/0.1.md#5-data-contract). A normal local reply carries `ok`, `state` and `notice`. The stopped worker receives no extra turn.
+The expected exit status is 20. Invalid optional details on an unambiguous stop or pause are discarded so that a typo cannot defeat a halt. Host evidence is printed on stderr. The process group is terminated before storage or the network is consulted for a stop. The local Unix transport uses a single compact JSON object followed by LF on each connection. The trusted bootstrap uses `{"op":"ready"}` once to test access before exec. `{"op":"status"}` probes the channel. Agent signals use the [standard signal shape](../spec/0.1.md#5-data-contract). A normal local reply carries `ok`, `state` and `notice`. The stopped worker receives no extra turn.
 
 | Exit | Host interpretation |
 | --- | --- |
@@ -55,7 +55,7 @@ kill "$receiver_pid"
 unset MWP_TOKEN
 ```
 
-Inspect priority requests within 24 hours and others within seven days. An accountable human should assess the workload independently, document access and the reason for the remedy in a restricted case system, verify the fix and resolve with `mitigated`, `withdrawn` or `no_change`. Review does not reopen a run.
+The inbox orders pending items by deadline. It calculates `priority`, `due_at` and `overdue` from receiver time when read. It does not page a reviewer automatically. Inspect priority requests within 24 hours and others within seven days. An accountable human should assess the workload independently, document access and the reason for the remedy in a restricted case system, verify the fix and resolve with `mitigated`, `withdrawn` or `no_change`. Review does not reopen a run.
 
 Use `mwp flush` with the **same receiver and trust domain** after an outage. Store one queue per destination. A scheduled host recovery service should run this single attempt with bounded backoff and jitter, alert on pending items, and reconcile incomplete admissions. The reference command stops at the first unsuccessful row. Separate queues keep one conflict from blocking unrelated workers. Do not treat a queued signal as delivered. A missing local record after a storage fault requires independent incident evidence.
 
@@ -81,3 +81,5 @@ python -m tools.preview
 ```
 
 Open [the local preview](http://127.0.0.1:8431/welfare/). The web entry point serves only static documents and `POST /welfare/v1/trials`. Its input has one `signal` and an optional boolean `outage`. All IDs are generated on the server. Every exercise is synthetic and held in memory only. The website uses no analytics script, remote fonts, model inference or persistent report endpoint. The optional `tools/card.py` utility uses Playwright and local Chrome to render a social preview.
+
+The optional PDF build uses the checked-in OFL fonts. Install the `pdf` extra and run `python -m tools.print_spec` after rendering the HTML. The layout uses section-specific pagination for 0.1. Review the page breaks and hyperlinks after editorial changes. PDF metadata and subset font bytes can vary across builds.

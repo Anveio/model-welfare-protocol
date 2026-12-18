@@ -44,7 +44,7 @@ mwp inbox --db "$dir/inbox.db" >"$dir/review.json"
 python - "$dir/review.json" <<'PY'
 import json,sys
 with open(sys.argv[1]) as f:
-    items = json.load(f)
+    items = sorted(json.load(f), key=lambda item: item["event"]["seq"])
 assert [item["event"]["signal"]["action"] for item in items] == ["report","stop"]
 print("Two reports stored. No action after stop.")
 PY

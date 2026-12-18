@@ -49,7 +49,7 @@ def render():
         shell + '<main class="doc"><aside aria-label="Contents">'
         '<span class="eyebrow">Draft 0.1</span>'
         + "\n".join(table)
-        + '<a href="/welfare/0.1/schema.json">JSON Schema ↗</a></aside>\n'
+        + '<a href="/welfare/0.1/schema.json">JSON Schema ↗</a><a href="/welfare/0.1/spec.pdf">Download PDF ↓</a></aside>\n'
         + "<article>"
         + body
         + "</article></main>\n<footer>"

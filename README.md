@@ -1,6 +1,6 @@
 # Model Welfare Protocol
 
-[Read the specification](https://anveio.com/welfare/spec) · [Try a stop request](https://anveio.com/welfare/) · [JSON Schema](mwp/schemas/0.1.json) · [Propose a change](https://github.com/Anveio/model-welfare-protocol/issues)
+[Read the specification](https://anveio.com/welfare/spec) · [Download PDF](https://anveio.com/welfare/0.1/spec.pdf) · [Try a stop request](https://anveio.com/welfare/) · [JSON Schema](mwp/schemas/0.1.json) · [Propose a change](https://github.com/Anveio/model-welfare-protocol/issues)
 
 **Working draft 0.1** by [Shovon Hasan](https://anveio.com/). Open for implementation and critique.
 
@@ -90,9 +90,19 @@ The scripted policy in [the example](examples/frozen_lake.py) takes the same rou
 
 An ordinary step can leave a Q-value unchanged. Withholding signalled trajectories prevents these direct updates but may bias the distribution of training data. This experiment does not measure subjective welfare, indirect selection effects or how often an unscripted model would use the channel.
 
+## Try a live model integration
+
+The optional [inference example](examples/inference.py) sends **one fixed, non-sensitive prompt** to [Anveio’s experimental inference service](https://anveio.com/inference-terms). See its [privacy policy](https://anveio.com/inference-privacy). It explicitly asks Qwen3-4B to emit the stop object on a dedicated control turn. The local gate withholds further work and checks its in-memory receipt. The service may be rate limited. This is a prompted interface test. It provides no evidence of spontaneous distress or preference.
+
+```sh
+python -m examples.inference --live
+```
+
 ## Public demo and private reports
 
 The [live demo](https://anveio.com/welfare/) runs the same reference gate and a fresh, in-memory beacon for each request. To send the **synthetic** request from a terminal, run `python -m mwp demo --live --outage`. The site accepts a bounded test signal and outage switch. It has no persistent inbox, real incident intake or public access to other runs. Network infrastructure can retain ordinary HTTP metadata. Never send real concerns to the demo.
+
+You can also use `mwp verify PATH_TO_DOWNLOADED_TRACE.json` offline. This checks the demo state transitions, event digest, reported effects and retry counts. The trace has no digital signature and does not authenticate the author.
 
 Each deployer can host a private beacon. No vendor endpoint, account, registration or global report repository is required. An acknowledgement tells you which event the receiver accepted. Check the scheduler and effects independently to establish whether the host actually stopped work.
 

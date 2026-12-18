@@ -1,24 +1,30 @@
 """CLI for the agent, host and restricted reviewer."""
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import secrets
 import signal
 import sqlite3
 import sys
+from datetime import UTC, datetime
 from http.client import HTTPException
+from pathlib import Path
 
 from .client import Client
+from .evidence import review_queue, verify_trace
 from .protocol import (
     ACTIONS,
     CONCERNS,
     FACTORS,
     INTENSITIES,
+    LIMIT,
     MODES,
     Invalid,
     Unavailable,
-    check_receipt,
+    decode,
 )
 from .storage import Beacon, Outbox
 from .supervisor import supervise
@@ -42,6 +48,8 @@ def parser():
     sub.add_argument(
         "--live", action="store_true", help="send only the synthetic choice to anveio.com"
     )
+    sub = subs.add_parser("verify", help="check a downloaded synthetic trace offline")
+    sub.add_argument("file", type=Path)
     sub = subs.add_parser("serve", help="listen on loopback with MWP_TOKEN and a private database")
     sub.add_argument("--db", required=True)
     sub.add_argument("--port", type=int, default=8787)
@@ -102,15 +110,11 @@ def execute(args):
             if args.live
             else trial(opts)
         )
-        if (
-            result.get("synthetic") is not True
-            or result.get("event", {}).get("signal") != opts["signal"]
-            or result.get("replayed") != int(args.outage)
-            or result.get("eligible") is not False
-        ):
-            raise Invalid("trial result")
-        check_receipt(result["event"], result["receipt"])
+        verify_trace(result, request=opts)
         output(result)
+    elif cmd == "verify":
+        with args.file.open("rb") as handle:
+            output(verify_trace(decode(handle.read(LIMIT + 1))))
     elif cmd == "serve":
         with Beacon(args.db) as db:
             app = application(db, os.environ.get("MWP_TOKEN"))
@@ -131,15 +135,26 @@ def execute(args):
     else:
         with Beacon(args.db) as db:
             if cmd == "inbox":
-                output(db.inbox(args.all))
+                output(review_queue(db.inbox(args.all), datetime.now(UTC)))
             else:
                 db.resolve(args.receipt, args.outcome)
                 output({"receipt": args.receipt, "outcome": args.outcome})
     return 0
 
 
+def parse(argv):
+    # Malformed optional metadata must not suppress a clear control request.
+    if argv[:1] in (["stop"], ["pause"]) and not {"--help", "-h"}.intersection(argv):
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                return parser().parse_args(argv)
+        except SystemExit:
+            return parser().parse_args(argv[:1])
+    return parser().parse_args(argv)
+
+
 def main():
-    args = parser().parse_args()
+    args = parse(sys.argv[1:])
     os.umask(0o077)
     try:
         return execute(args)
